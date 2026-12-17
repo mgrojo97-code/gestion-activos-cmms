@@ -1,0 +1,61 @@
+import Papa from 'papaparse';
+export const FILES=['00_Descarga_CMMS.csv','01_Maestro_activos.csv','02_Parte_operacion.csv','03_Fallas_confirmadas.csv','04_Cartera_OT.csv','05_Capacidad_semanal.csv','06_Tratamientos.csv','07_Lote_prueba.csv'] as const;
+export type Row=Record<string,string>;
+export type Sources=Partial<Record<number,string>>;
+export type History={raw:Row; data:Row; source:string; line:number};
+export type Obs={file:string;line:number;ot:string;aviso:string;reason:string;effect:string;row:Row};
+export const clean=(s:string|undefined)=> (s??'').replace(/^'/,'').trim();
+export const num=(v:string|undefined):number|null=>{const s=clean(v); if(!s)return null; const n=Number(s);return Number.isFinite(n)?n:null};
+export const date=(v:string|undefined):number|null=>{let s=clean(v),m=s.match(/^(\d\d)-(\d\d)-(\d{4})(?: (\d\d):(\d\d))?$/);if(m)s=m[3]+'-'+m[2]+'-'+m[1]+(m[4]?'T'+m[4]+':'+m[5]+':00':'T00:00:00');else if(/^\d{4}-\d\d-\d\d/.test(s))s=s.replace(' ','T')+(s.length===10?'T00:00:00':'');else return null;const ts=Date.parse(s+'Z'); if(!Number.isFinite(ts)||new Date(ts).toISOString().slice(0,10)!==s.slice(0,10))return null;return ts};
+export const between2025=(d:number|null)=>d!==null&&d>=Date.UTC(2025,0,1)&&d<Date.UTC(2026,0,1);
+export function parse(csv:string|undefined):Row[]{if(!csv)return [];const res=Papa.parse<Row>(csv.replace(/^\uFEFF/,''),{header:true,skipEmptyLines:'greedy'});if(res.errors.length)throw new Error('CSV inválido: '+res.errors[0].message+' (fila '+res.errors[0].row+')');return res.data}
+export const normal=(r:Row)=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,clean(v)]));
+const signature=(r:Row)=>JSON.stringify(Object.keys(r).sort().map(k=>[k,r[k]]));
+export function history(sources:Sources,addLot:boolean){
+ const original:History[]=[];for(const k of addLot?[0,7]:[0])parse(sources[k]).forEach((raw,i)=>original.push({raw,data:normal(raw),source:FILES[k],line:i+2}));
+ const seen=new Set<string>(),ots=new Map<string,string>(),treated:History[]=[],duplicates:History[]=[],excluded:History[]=[],observations:Obs[]=[];
+ const add=(r:History,reason:string,effect:string)=>observations.push({file:r.source,line:r.line,ot:r.data.OT,aviso:r.data.Aviso,reason,effect,row:r.raw});
+ for(const h of original){const r=h.data,key=signature(h.raw);
+  if(seen.has(key)){duplicates.push(h);add(h,'Duplicado exacto','No se suma');continue;}seen.add(key);
+  if(r.OT&&ots.has(r.OT)&&ots.get(r.OT)!==key)add(h,'OT repetida con datos diferentes','Revisión de conflicto; no se elimina');ots.set(r.OT,key);
+  const start=date(r.Fecha_inicio),end=date(r.Fecha_fin);
+  if(start!==null&&end!==null&&end<start){excluded.push(h);add(h,'Fin anterior a inicio','Excluida del tratado');continue}
+  treated.push(h);
+  if(start!==null&&end===start)add(h,'Fin igual a inicio','Conservado');
+  for(const f of ['Fecha_creación','Fecha_inicio','Fecha_fin'])if(date(r[f])===null)add(h,r[f]?'Fecha inválida: '+f:'Fecha ausente: '+f,'Conservar y revisar población');
+  for(const f of ['Downtime_h','Costo_total_CLP','Duración_OT_h','Horas_mano_obra'])if(num(r[f])===null)add(h,'Número ausente o inválido: '+f,'No imputar cero');
+  const det=num(r.Downtime_h),dur=num(r['Duración_OT_h']);if(det!==null&&dur!==null&&det>dur)add(h,'Detención superior a duración OT','Conservar detención registrada');
+ }
+ const candidates=treated.filter(h=>{const r=h.data;return r.Tipo_mantenimiento==='Correctivo'&&r.Planificado==='No'&&!!r.Aviso&&between2025(date(r['Fecha_creación']))});
+ const cohort=candidates.filter(h=>h.data.Estado==='CERRADA'&&date(h.data.Fecha_fin)!==null&&date(h.data.Fecha_fin)!<Date.UTC(2026,0,1));
+ const pending=candidates.filter(h=>!cohort.includes(h));
+ const modes=new Map<string,Set<string>>();cohort.forEach(h=>{const r=h.data;if(!modes.has(r.Aviso))modes.set(r.Aviso,new Set());modes.get(r.Aviso)!.add(r.Modo_falla)});const conflicts=[...modes].filter(([,m])=>m.size>1).map(([a])=>a);for(const h of cohort)if(conflicts.includes(h.data.Aviso))add(h,'Aviso asignado a modos incompatibles','No sumar dos veces; analizar conflicto');
+ return {original,treated,duplicates,excluded,observations,cohort,pending,conflicts}
+}
+export const unique=(a:History[])=>new Set(a.map(r=>r.data.Aviso).filter(Boolean)).size;
+export function sum(a:History[],key:string){let total=0,count=0;for(const r of a){const v=num(r.data[key]);if(v!==null){total+=v;count++}}return {total:count?total:null,count,missing:a.length-count}}
+export function totals(a:History[]){return {n:unique(a),h:sum(a,'Downtime_h').total,c:sum(a,'Costo_total_CLP').total,q:new Set(a.map(h=>h.data.Modo_falla).filter(Boolean)).size}}
+export function metrics(sources:Sources){const op=parse(sources[2]).map(normal),fail=parse(sources[3]).map(normal);const equipment=[...new Set([...parse(sources[1]).map(r=>r.Equipo),...op.map(r=>r.Equipo),...fail.map(r=>r.Equipo)])].filter(Boolean);
+ return equipment.map(eq=>{const data=op.filter(r=>r.Equipo===eq&&r.Mes.startsWith('2025-')),events=fail.filter(r=>r.Equipo===eq&&between2025(date(r.Fecha_hora_ocurrencia)));const get=(f:string)=>data.length&&data.every(r=>num(r[f])!==null)?data.reduce((s,r)=>s+num(r[f])!,0):null;const req=get('Horas_requeridas'),run=get('Horas_marcha'),down=get('Horas_indisponibles_en_ventana'),n=sources[3]?events.length:null;
+ return {eq,req,run,down,n,rate:run&&n!==null?1000*n/run:null,mtbf:run!==null&&n?run/n:null,availability:req&&down!==null?1-down/req:null,events,data}})
+}
+export function modes(a:History[]){const t=totals(a),y=t.n&&t.h!==null?t.h/t.n:null;const modesByAviso=new Map<string,Set<string>>();for(const h of a){let set=modesByAviso.get(h.data.Aviso)??new Set<string>();set.add(h.data.Modo_falla);modesByAviso.set(h.data.Aviso,set)}const groups=new Map<string,History[]>();for(const h of a){const m=(modesByAviso.get(h.data.Aviso)?.size??0)>1?'(Conflicto de modo: revisar)':h.data.Modo_falla||'(Sin modo)';if(!groups.has(m))groups.set(m,[]);groups.get(m)!.push(h)}const x=groups.size?t.n/groups.size:null;
+ return {x,y,rows:[...groups].map(([mode,items])=>{const a=totals(items),avg=a.n&&a.h!==null?a.h/a.n:null;const cls=x===null||y===null||avg===null?'No estimable':a.n>=x?(avg>=y?'Agudo y crónico':'Crónico'):(avg>=y?'Agudo':'Bajo ambos cortes');return {mode,...a,avg,cls,items}})}}
+export type Mode=ReturnType<typeof modes>['rows'][number];
+export function pareto(rows:Mode[],key:'n'|'h'|'c'){const sort=[...rows].sort((a,b)=>(b[key]??-1)-(a[key]??-1)||a.mode.localeCompare(b.mode,'es'));let accu=0;const all=sort.reduce((s,r)=>s+(r[key]??0),0);return sort.map(r=>({...r,share:all&&r[key]!==null?r[key]!/all:null,acc:all&&r[key]!==null?(accu+=r[key]!)/all:null}))}
+export function risk(sources:Sources){const events=parse(sources[3]).map(normal);return parse(sources[1]).map(normal).map(r=>{let n=sources[3]?events.filter(e=>e.Equipo===r.Equipo&&e.Modo_falla===r.Modo_escenario&&between2025(date(e.Fecha_hora_ocurrencia))).length:null;let f=n===null?null:n===0?1:n===1?2:n===2?3:n<5?4:5;let severity=[num(r.Seguridad_1_a_5),num(r.Ambiente_1_a_5),num(r.Producción_1_a_5)];let max=severity.every(v=>v!==null)?Math.max(...severity as number[]):null;let value=f!==null&&max!==null?f*max:null;return {r,n,f,value,cls:value===null?'No estimable':value<=4?'Bajo':value<=9?'Medio':value<=15?'Alto':'Crítico',escalate:severity[0]===5||severity[1]===5}})}
+export type Plan={id:string;status:'Programada'|'Diferida'|'Retenida';day:string;start:string;end:string;reason:string};
+const program:Record<string,[string,string,string]>= {'TF-01':['2026-01-05','08:00','12:00'],'TF-05':['2026-01-06','08:00','12:00'],'TF-07':['2026-01-07','08:00','11:00'],'TF-10':['2026-01-09','08:00','13:00']};
+const notes:Record<string,string>={'TF-01':'Riesgo 20 y única ventana.','TF-02':'Compite con TF-01. Solicitar otra ventana.','TF-03':'Materiales pendientes; confirmar kit.','TF-04':'Compite con TF-05; pedir otra ventana.','TF-05':'Vence el martes.','TF-06':'Permiso pendiente; escalar por S=5.','TF-07':'Listo, vence antes de TF-08.','TF-08':'7 HH conjuntas superan las 6 disponibles; reprogramar.','TF-09':'Alcance pendiente; escalar por S=5.','TF-10':'Listo, plazo viernes.'};
+export const ready=(r:Row)=>['Materiales_listos','Permisos_listos','Alcance_listo'].every(k=>r[k]==='Sí');
+export function initialPlan(s:Sources):Plan[]{return parse(s[4]).map(normal).map(r=>{let p=program[r.OT_simulada];return{id:r.OT_simulada,status:p&&ready(r)?'Programada':ready(r)?'Diferida':'Retenida',day:p?.[0]??r.Fecha_ventana,start:p?.[1]??r.Desde,end:p?.[2]??r.Hasta,reason:notes[r.OT_simulada]??'Revisar orden'}})}
+const minutes=(s:string)=>{let m=s.match(/^(\d\d):(\d\d)$/);return m?+m[1]*60+ +m[2]:NaN};
+export function planning(s:Sources,plan:Plan[]){const orders=parse(s[4]).map(normal),capacity=parse(s[5]).map(normal);const specialties=[...new Set([...orders.map(r=>r.Especialidad),...capacity.map(r=>r.Especialidad)])];const backlog=specialties.map(esp=>{const o=orders.filter(r=>r.Especialidad===esp),c=capacity.filter(r=>r.Especialidad===esp);const agg=(rr:Row[],f:string)=>rr.length&&rr.every(r=>num(r[f])!==null)?rr.reduce((a,r)=>a+num(r[f])!,0):null;let pend=agg(o,'HH_pendientes'),list=o.length&&o.filter(ready).every(r=>num(r.HH_pendientes)!==null)?o.filter(ready).reduce((a,r)=>a+num(r.HH_pendientes)!,0):null,cap=agg(c,'Capacidad_neta_HH');return {esp,pend,list,cap,total:cap&&pend!==null?pend/cap:null,ready:cap&&list!==null?list/cap:null}});
+ const records=orders.map(o=>{let p=plan.find(p=>p.id===o.OT_simulada)??{id:o.OT_simulada,status:'Retenida',day:'',start:'',end:'',reason:'Sin decisión'} as Plan;let start=minutes(p.start),end=minutes(p.end);const tech=num(o.Tecnicos_simultaneos),hh=tech!==null&&Number.isFinite(end-start)?tech*(end-start)/60:null;const issues:string[]=[];if(p.status==='Programada'){let c=capacity.find(r=>r.Fecha===p.day&&r.Especialidad===o.Especialidad);if(!ready(o))issues.push('No preparada');if(p.day!==o.Fecha_ventana||p.day>o.Fecha_limite||start<minutes(o.Desde)||end>minutes(o.Hasta)||!Number.isFinite(start+end)||end<=start)issues.push('Ventana/plazo');if(hh===null||num(o.HH_pendientes)===null||Math.abs(hh-num(o.HH_pendientes)!)>1e-6||Math.abs((end-start)/60-(num(o.Duracion_h)??Infinity))>1e-6)issues.push('Duración/HH');if(!c||start<minutes(c.Turno_desde)||end>minutes(c.Turno_hasta))issues.push('Turno/capacidad ausente');}
+ return {o,p,tech,hh,issues,start,end}});
+ const days=capacity.map(c=>{const active=records.filter(x=>x.p.status==='Programada'&&x.p.day===c.Fecha&&x.o.Especialidad===c.Especialidad);const hh=active.reduce((s,r)=>s+(r.hh??0),0);const peak=Math.max(0,...active.map(r=>active.filter(x=>x.start<=r.start&&x.end>r.start).reduce((s,x)=>s+(x.tech??0),0)));const cap=num(c.Capacidad_neta_HH),max=num(c.Max_tecnicos_simultaneos);const ok=cap!==null&&max!==null&&hh<=cap+1e-6&&peak<=max&&active.every(x=>!x.issues.length);if(!ok)active.forEach(x=>x.issues.push('Conflicto diario / concurrencia ('+active.map(a=>a.p.id).join(', ')+')'));return {c,hh,peak,cap,max,ok,ids:active.map(x=>x.p.id)}});return {backlog,records,days}}
+export type Assumptions={rf:number|null;rd:number|null;s:number|null;m:number|null;cost:number|null};
+export const treatment=(r:Row):Assumptions=>({rf:num(r.Reduccion_frecuencia_fraccion),rd:num(r.Reduccion_detencion_media_fraccion),s:num(r.Fraccion_detencion_con_perdida_productiva),m:num(r.Margen_perdido_CLP_por_h),cost:num(r.Costo_anual_tratamiento_CLP)});
+export function economy(cohort:History[],eq:string,mode:string,a:Assumptions){const subset=cohort.filter(r=>r.data.Equipo===eq&&r.data.Modo_falla===mode),t=totals(subset);const H0=t.h,C0=t.c,{rf,rd,s,m,cost}=a;const valid=[rf,rd,s].every(v=>v!==null&&v>=0&&v<=1)&&m!==null&&m>=0&&cost!==null&&cost>=0&&H0!==null&&C0!==null&&sum(subset,'Downtime_h').missing===0&&sum(subset,'Costo_total_CLP').missing===0;
+ if(!valid)return {H0,C0,n:t.n,H1:null,L0:null,L1:null,net:null,subset};const H1=H0!*(1-rf!)*(1-rd!),L0=C0!+s!*H0!*m!,L1=C0!*(1-rf!)+s!*H1*m!;return{H0,C0,n:t.n,H1,L0,L1,net:L0-L1-cost!,subset}}
+export const controls=(h:ReturnType<typeof history>)=>{const t=totals(h.cohort);return [h.original.length,h.duplicates.length,h.treated.length,t.n,t.h,t.c,t.q,unique(h.pending)]};

@@ -1,0 +1,246 @@
+{
+  "fmeca": [
+    [
+      "U-100-K-008",
+      "Comprimir gas de proceso y mantener su contención / 950 Nm³/h a 7 bar y sin fuga detectable en operación (maestro)",
+      "No mantiene la contención: hay fuga detectable de gas en el sello del compresor.",
+      "Falla sello (desgaste del sello)",
+      "Fuga de gas de proceso por el sello; la unidad debe intervenirse (CMMS: 9,4 h y 9,7 h de detención por aviso). Escenario del maestro: liberación de gas con potencial de lesión fatal.",
+      "Seguridad (S=5; ambiente 4, producción 4). Sin respaldo total. Escalar a revisión técnica. Clase de riesgo alto (3×5=15).",
+      "Preventivo programado: 6 OT en 2025 (inspección funcional y revisión de condición). Detección: inspección (síntoma «Inspección detecta condición anómala»). Supuesto: no hay detección fija de gas documentada.",
+      "CMMS: avisos 8700438 (01-08-2025; 9,4 h; $4.634.802; sin cierre al corte) y 8700439 (14-10-2025; 9,7 h; $1.229.981), causa «Desgaste sello». 03: 2 fallas confirmadas. HIPÓTESIS: el intervalo preventivo no cubre la vida real del sello.",
+      "Escalar a revisión técnica; confirmar causa raíz (desgaste) y vida útil del sello con las 2 fallas y el plan actual; definir en Decision_RCM política y tarea.",
+      "FM-K008-01"
+    ],
+    [
+      "U-100-K-008",
+      "Comprimir gas de proceso y mantener su contención / 950 Nm³/h a 7 bar y sin fuga detectable en operación (maestro)",
+      "No comprime en el estándar (950 Nm³/h a 7 bar) por temperatura de descarga fuera de rango.",
+      "Alta temperatura descarga (ensuciamiento / operación)",
+      "Pérdida de desempeño y condición anómala detectada en inspección; intervención correctiva con 61,5 h y 19 h de detención. Escenario (supuesto): puede derivar en disparo y menor producción.",
+      "Operacional / producción (P=4); sin respaldo total. Supuesto: seguridad y ambiente iguales al activo (5 y 4) por la descripción del aviso («fuga visible en terreno»), pendiente de validar. Riesgo alto (3×5=15 si aplica S=5).",
+      "Mismos preventivos (6 OT en 2025). Detección por inspección y por pérdida de desempeño. Supuesto: sin alarma de temperatura ni limpieza programada documentadas.",
+      "CMMS: avisos 8700437 (22-06-2025; 61,5 h; $3.437.108) y 8700436 (26-10-2025; 19 h; $1.748.086), causa «Ensuciamiento/operación». 03: 2 fallas. HIPÓTESIS: el ensuciamiento y la condición de operación son recurrentes y el evento de junio es el mayor del año.",
+      "Revisar condición de operación y limpieza; validar el efecto en seguridad con ingeniería; definir política en Decision_RCM.",
+      "FM-K008-02"
+    ]
+  ],
+  "rcm": [
+    [
+      "FM-K008-01",
+      "U-100-K-008",
+      "Falla sello",
+      "H=Sí (fuga detectable, hipótesis por verificar); S=Sí; E/O no se evalúan en la rama S/E.",
+      "S / seguridad",
+      "No aplica a la función evidente de contención. Protección independiente por verificar.",
+      "S1=No; S2=No; S3=No; S4=No. Salida: rediseño obligatorio (diagrama RCM II).",
+      "No hay precursor con P-F demostrado, relación con edad ni combinación con reducción de riesgo acreditada. Dos fallas confirmadas, una abierta.",
+      "No se acepta operar hasta falla como política de seguridad. Escalar a ingeniería y prevención; determinar controles temporales y condición de operación autorizada.",
+      "Prueba de detección; datos de sello, P-F, edad/uso, eficacia de alarmas y aislamiento, riesgo residual."
+    ],
+    [
+      "FM-K008-02",
+      "U-100-K-008",
+      "Alta temperatura descarga",
+      "H=Sí (pérdida de desempeño detectable); S/E no demostradas; O=Sí bajo hipótesis operacional.",
+      "O provisional; si se confirma S/E, aplicar rama S/E.",
+      "No aplica al modo evidente de compresión.",
+      "O1=No; O2=No; O3=No. Salida: sin tarea proactiva programada; evaluar rediseño. Si S/E se confirma: S1–S4 sin evidencia de eficacia, rediseño obligatorio.",
+      "Dos avisos confirmados (61,5 y 19 h). Sin P-F, umbral validado ni relación con edad/uso; ensuciamiento es causa registrada, no prueba causal.",
+      "Diagnóstico de condiciones de operación y sistema térmico; no fijar frecuencia arbitraria. Escalar por incertidumbre de seguridad antes de cerrar la ruta.",
+      "Curva térmica y límites OEM, registros de caudal/presión/temperatura, protecciones y evaluación HSE."
+    ]
+  ],
+  "plan": [
+    [
+      "FM-K008-01",
+      "Rediseño obligatorio / revisión de ingeniería",
+      "A-01: evaluar contención y estrategia de sellado; TF-09 inspección diagnóstica y TF-06 revisión funcional condicionadas.",
+      "Inmediato al identificar riesgo; antes de autorizar intervención o retorno. Intervalo periódico sin validar.",
+      "S=5 y ausencia de tarea eficaz demostrada; datos de maestro y CSV 03.",
+      "Ingeniería, operación y prevención. Ejecución por mecánica/instrumentación autorizadas.",
+      "TF-09: 2 técnicos x 5 h=10 HH. TF-06: 1 x 4 h=4 HH. HH ingeniería por definir.",
+      "Alcance firmado, evidencia de evaluación técnica y riesgo residual tolerable aprobado; pruebas conforme a procedimiento autorizado.",
+      "Retener ambas OT; faltan alcance y permiso respectivamente. Escalamiento independiente del beneficio.",
+      "Propuesta de ingeniería; no ejecutada"
+    ],
+    [
+      "FM-K008-02",
+      "Sin tarea proactiva programada (provisional O)",
+      "A-02: diagnóstico de desempeño térmico; evaluar limpieza, instrumentación y cambios de diseño solo tras diagnóstico.",
+      "Al detectar desviación de estándar o antes de retorno tras evento; periodicidad no acreditada.",
+      "Dos fallas confirmadas; no existe P-F ni datos de desgaste/edad acreditados.",
+      "Ingeniería de confiabilidad y operación.",
+      "Recursos, HH y alcance a estimar al definir acción; no hay OT específica de este modo en cartera.",
+      "Informe de causa, límites OEM verificados y evaluación S/E documentada; decisión RCM revisada.",
+      "Escalar duda sobre consecuencias HSE; si se confirma S/E aplicar rediseño obligatorio sin tarea eficaz.",
+      "Pendiente validación técnica"
+    ]
+  ],
+  "ot": [
+    [
+      "Identificación",
+      "A-01 / FM-K008-01 / TF-09 / U-100-K-008. Inspección del conjunto de sello para sustentar revisión de ingeniería."
+    ],
+    [
+      "Alcance",
+      "Verificar evidencias de falla, condición del conjunto y antecedentes de diseño. Alcance definitivo y procedimiento por aprobar antes de liberar OT."
+    ],
+    [
+      "Secuencia propuesta",
+      "Revisión documental; aprobación de alcance y autorización de condiciones seguras; inspección por personal competente conforme a procedimiento aprobado; registro de hallazgos; evaluación y entrega a ingeniería."
+    ],
+    [
+      "Competencias y recursos",
+      "2 técnicos mecánicos autorizados, 5 h continuas (10 HH); ingeniería y prevención revisan. Instrumentos y repuestos según alcance aprobado, sin especificación no acreditada."
+    ],
+    [
+      "Permisos y materiales",
+      "CSV 04: materiales y permisos listos, alcance NO listo. Confirmar vigencia de permisos y condiciones de aislamiento/autorización antes de cualquier intervención."
+    ],
+    [
+      "Ventana y estado",
+      "08/01/2026 08:00–14:00; plazo 08/01. Retenida; no reservar ni reportar ejecución hasta cerrar alcance y revalidar ventana."
+    ],
+    [
+      "Aceptación",
+      "Registro de hallazgos trazable, alcance y evidencia de pruebas aprobados por ingeniería; evaluación de riesgo residual autorizada antes del retorno. No equivale a declarar riesgo tolerable."
+    ],
+    [
+      "Responsable",
+      "Jefatura de mantenimiento e ingeniería; coordinación con operación y prevención."
+    ],
+    [
+      "Acción complementaria TF-06",
+      "Prueba de alarma/aislamiento, 4 HH instrumentación; permiso pendiente. Validar función, criterio de éxito y autorización. No se presume existencia o eficacia de una protección."
+    ],
+    [
+      "Escalamiento",
+      "Seguridad 5: no postergar revisión técnica por restricción o resultado económico."
+    ]
+  ],
+  "reference": {
+    "base": [
+      1587,
+      0,
+      1481,
+      327,
+      2580.5,
+      511950484,
+      42,
+      55
+    ],
+    "lot": [
+      1591,
+      1,
+      1484,
+      328,
+      2586.5,
+      513150484,
+      42,
+      56
+    ],
+    "pilot": [
+      [
+        "U-600-P-009",
+        5840,
+        5505.5,
+        180.5,
+        13,
+        2.36127508854782,
+        423.5,
+        0.969092465753425
+      ],
+      [
+        "U-100-P-029",
+        7300,
+        6983.8,
+        162.2,
+        10,
+        1.43188522008076,
+        698.38,
+        0.977780821917808
+      ],
+      [
+        "U-300-P-036",
+        5840,
+        5584.6,
+        101.4,
+        9,
+        1.61157468753357,
+        620.511111111111,
+        0.98263698630137
+      ],
+      [
+        "U-500-P-028",
+        4380,
+        4131.7,
+        94.3,
+        9,
+        2.17828012682431,
+        459.077777777778,
+        0.978470319634703
+      ],
+      [
+        "U-300-K-010",
+        7300,
+        6976.1,
+        169.9,
+        5,
+        0.716732844999355,
+        1395.22,
+        0.97672602739726
+      ],
+      [
+        "U-100-K-008",
+        6570,
+        6253.8,
+        162.2,
+        4,
+        0.639611116441204,
+        1563.45,
+        0.97531202435312
+      ]
+    ],
+    "cuts": [
+      7.78571428571429,
+      7.8914373088685
+    ],
+    "pump": [
+      26.8,
+      7.07014925373134
+    ],
+    "leaders": [
+      "Temperatura rodamiento alta",
+      "Vibración alta",
+      "Temperatura rodamiento alta"
+    ],
+    "backlog": [
+      [
+        "Mecánica",
+        44,
+        26,
+        60,
+        0.7333333333333333,
+        0.43333333333333335
+      ],
+      [
+        "Eléctrica",
+        7,
+        7,
+        30,
+        0.23333333333333334,
+        0.23333333333333334
+      ],
+      [
+        "Instrumentación",
+        11,
+        7,
+        30,
+        0.36666666666666664,
+        0.23333333333333334
+      ]
+    ],
+    "economy": -2825438.5999999996
+  }
+}
